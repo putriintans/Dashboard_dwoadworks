@@ -1,0 +1,63 @@
+-- dim_location
+INSERT INTO dim_location (source_territory_id, territory, country_region, `group`)
+SELECT
+  st.TerritoryID AS source_territory_id,
+  sp.Name AS territory,                     -- stateprovince.Name (may be NULL)
+  cr.Name AS country_region,                -- countryregion.Name (may be NULL)
+  st.`Group` AS `group`
+FROM adventureworks.salesterritory st
+LEFT JOIN adventureworks.countryregion cr
+  ON st.CountryRegionCode = cr.CountryRegionCode
+LEFT JOIN adventureworks.stateprovince sp
+  ON sp.CountryRegionCode = st.CountryRegionCode
+GROUP BY st.TerritoryID, sp.Name, cr.Name, st.`Group`;
+
+
+-- dim_customer
+INSERT INTO dim_customer (source_customer_id, customer_type, store_name)
+SELECT
+  c.CustomerID AS source_customer_id,
+  c.CustomerType AS customer_type,
+  s.Name AS store_name
+FROM adventureworks.customer c
+LEFT JOIN adventureworks.store s
+  ON c.CustomerID = s.CustomerID;   -- ASSUMPTION: customer.StoreID exists and links to store.BusinessEntityID
+
+
+-- dim_time 
+INSERT INTO dim_time (source_order_date, full_date, day, month, month_name, quarter, year)
+SELECT DISTINCT
+  soh.OrderDate AS source_order_date,
+  DATE(soh.OrderDate) AS full_date,
+  DAY(DATE(soh.OrderDate)) AS day,
+  MONTH(DATE(soh.OrderDate)) AS month,
+  MONTHNAME(DATE(soh.OrderDate)) AS month_name,
+  CASE
+    WHEN MONTH(DATE(soh.OrderDate)) BETWEEN 1 AND 3 THEN 1
+    WHEN MONTH(DATE(soh.OrderDate)) BETWEEN 4 AND 6 THEN 2
+    WHEN MONTH(DATE(soh.OrderDate)) BETWEEN 7 AND 9 THEN 3
+    ELSE 4
+  END AS quarter,
+  YEAR(DATE(soh.OrderDate)) AS year
+FROM adventureworks.salesorderheader soh
+ORDER BY DATE(soh.OrderDate);
+
+
+-- dim_product
+INSERT INTO dim_product (
+  source_product_id, product_name, product_number,
+  subcategory_name, category_name, standard_cost, list_price
+)
+SELECT
+  p.ProductID AS source_product_id,
+  p.Name AS product_name,
+  p.ProductNumber AS product_number,
+  sc.Name AS subcategory_name,
+  pc.Name AS category_name,
+  p.StandardCost,
+  p.ListPrice
+FROM adventureworks.product p
+LEFT JOIN adventureworks.productsubcategory sc
+  ON p.ProductSubcategoryID = sc.ProductSubcategoryID
+LEFT JOIN adventureworks.productcategory pc
+  ON sc.ProductCategoryID = pc.ProductCategoryID;
